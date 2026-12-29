@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bob's Blinkers · Distribution Planner</title>
+  <!-- ArcGIS Maps SDK for JavaScript 5.1 -->
+  <script type="module" src="https://js.arcgis.com/5.1/"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="routing.css" />
+  <script defer src="data.js"></script>
+  <script defer src="customers/index.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="routes/index.js"></script>
+  <script defer src="routing-engine.js"></script>
+  <script defer src="routing-link.js"></script>
+  <script defer src="welcome.js"></script>
+  <script defer src="switch.js"></script>
+  <script defer src="routing.js"></script>
+</head>
+<body>
+  <header id="top" class="dark">
+    <div class="id"><span id="logo" aria-hidden="true"></span><div class="brand"><b>Bob's Blinkers</b><span>Distribution Planner</span></div></div>
+    <nav aria-label="Views">
+      <button class="tab on" id="tabPlanning" aria-current="page"><calcite-icon icon="organization" scale="s"></calcite-icon>Planning</button>
+      <button class="tab" id="tabRouting"><calcite-icon icon="route-to" scale="s"></calcite-icon>Routing<span id="behind" hidden title="Planning changes aren't in the routes yet"></span></button>
+    </nav>
+    <div class="end">
+    <button id="hideTop" class="plain" title="Hide header (H)" aria-label="Hide header"><calcite-icon icon="chevrons-up" scale="s"></calcite-icon></button>
+    <button id="account" class="btn" hidden></button>
+    <button id="commit" disabled title="Keep these changes for this session and move on to the next market. Refreshing the page starts over."><calcite-icon icon="check" scale="s"></calcite-icon>Commit Changes</button>
+    <button id="rcommit" disabled title="Keep these route changes for this session. Reset then comes back to here. Refreshing the page starts over."><calcite-icon icon="check" scale="s"></calcite-icon>Commit Changes</button>
+    </div>
+  </header>
+
+  <button id="showTop" class="dark" title="Show header (H)" aria-label="Show header"><calcite-icon icon="chevrons-down" scale="s"></calcite-icon></button>
+
+  <div id="views">
+  <main id="planning" class="dark">
+    <section id="stage">
+      <arcgis-map id="map" class="calcite-mode-dark"><arcgis-zoom slot="bottom-right"></arcgis-zoom></arcgis-map>
+
+      <div id="tools" role="toolbar" aria-label="Planning tools">
+        <button data-mode="select" class="on" title="Click a location to select it (V)"><calcite-icon icon="cursor" scale="s"></calcite-icon>Select</button>
+        <button data-mode="group" title="Draw around stores, hubs and super hubs, then click the DC, super hub or hub that should serve them (L). Hold Shift to add to the selection."><calcite-icon icon="lasso-select" scale="s"></calcite-icon>Lasso select</button>
+        <button data-mode="move" title="Drag a location to move it (M)"><calcite-icon icon="move" scale="s"></calcite-icon>Move</button>
+        <div class="sep"></div>
+        <small>Add</small>
+        <button data-mode="add" data-type="D"><i></i>DC</button>
+        <button data-mode="add" data-type="S"><i></i>Super hub</button>
+        <button data-mode="add" data-type="H"><i></i>Hub</button>
+        <button data-mode="add" data-type="T"><i></i>Store</button>
+        <div class="sep"></div>
+        <div class="pair"><button id="undo" disabled title="Undo the last change (Ctrl+Z)"><calcite-icon icon="undo" scale="s"></calcite-icon>Undo</button>
+        <button id="reset" disabled title="Clear everything since your last commit"><calcite-icon icon="reset" scale="s"></calcite-icon>Reset</button></div>
+      </div>
+
+      <div id="alerts" aria-live="polite"></div>
+      <div id="guide" aria-live="polite"></div>
+      <div id="key"></div>
+      <button id="panelToggle" title="Hide panel (P)" aria-label="Hide panel" aria-expanded="true" aria-controls="panel"><calcite-icon icon="chevrons-right" scale="s"></calcite-icon></button>
+      <div id="boot"><p id="bootMsg">Loading the network</p></div>
+    </section>
+
+    <aside id="panel">
+      <section id="impact" aria-label="Plan impact"></section>
+      <section id="card" hidden></section>
+      <section id="lists">
+        <div class="subtabs">
+          <button data-list="dcs" class="on">DC capacity</button>
+          <button data-list="log">Changes <span id="logCount"></span></button>
+        </div>
+        <div id="dcs"></div>
+        <ol id="log" hidden></ol>
+      </section>
+    </aside>
+  </main>
+
+  <main id="routing" class="sand" hidden>
+    <section id="rstage">
+      <arcgis-map id="rmap"><arcgis-zoom slot="bottom-right"></arcgis-zoom></arcgis-map>
+
+      <div id="rtools" role="toolbar" aria-label="Routing tools">
+        <button data-act="select" class="on" title="Click a truck or a stop (V)"><calcite-icon icon="cursor" scale="s"></calcite-icon>Select</button>
+        <button data-act="draw" title="Draw around an area trucks can't enter, then re-route around it (N)"><calcite-icon icon="lasso-select" scale="s"></calcite-icon>No-go area</button>
+        <div class="sep"></div>
+        <button data-act="fit" title="Zoom to this day's routes"><calcite-icon icon="extent" scale="s"></calcite-icon>Fit the day</button>
+        <button data-act="replay" hidden title="Shows the last re-route saved in this browser. Works without a connection."><calcite-icon icon="save" scale="s"></calcite-icon>Last re-route</button>
+        <div class="sep"></div>
+        <div class="pair"><button data-act="undo" disabled title="Undo the last change (Ctrl+Z)"><calcite-icon icon="undo" scale="s"></calcite-icon>Undo</button>
+        <button data-act="reset" disabled title="Go back to the original week"><calcite-icon icon="reset" scale="s"></calcite-icon>Reset</button></div>
+      </div>
+
+      <div id="ralerts" aria-live="polite"></div>
+      <div id="rguide" aria-live="polite"></div>
+      <div id="rkey"></div>
+      <div id="clock">
+        <button id="play" title="Play or pause (Space)" aria-label="Play or pause"><calcite-icon icon="pause" scale="m"></calcite-icon></button>
+        <div class="time"><b id="now"></b><span id="nowDay"></span></div>
+        <input id="scrub" type="range" min="240" max="1440" step="1" aria-label="Time of day">
+        <div class="speed" role="group" aria-label="Clock speed"><button data-speed="1" title="Real time">1×</button><button data-speed="60" title="One minute each second">60×</button><button data-speed="300" title="Five minutes each second">300×</button></div>
+      </div>
+      <button id="rpanelToggle" title="Hide panel (P)" aria-label="Hide panel" aria-expanded="true" aria-controls="rpanel"><calcite-icon icon="chevrons-right" scale="s"></calcite-icon></button>
+      <div id="rboot"><p id="rbootMsg">Loading the routes</p></div>
+    </section>
+
+    <aside id="rpanel">
+      <section id="rplan" hidden></section>
+      <section id="daybox">
+        <div class="dcpick"><select id="dcPick" aria-label="Distribution center"></select></div>
+        <div id="days" role="group" aria-label="Day of the week"></div>
+        <div id="sum" class="nums"></div>
+      </section>
+      <section id="rcard" hidden></section>
+      <section id="rlists">
+        <div class="subtabs" id="rtabs"><button data-list="trucks" class="on">Trucks</button><button data-list="week">Week</button><button data-list="changes">Changes <span id="rcount"></span></button></div>
+        <div id="trucks"></div><div id="week" hidden></div><div id="changes" hidden></div>
+      </section>
+    </aside>
+  </main>
+
+  </div>
+
+  <dialog id="teleport" class="sand" aria-labelledby="tpTitle"></dialog>
+</body>
+</html>
