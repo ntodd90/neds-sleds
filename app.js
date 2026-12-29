@@ -1,5 +1,5 @@
 // =====================================================================================
-// Bob's Blinkers · Planning view
+// Ned's Sheds & Sleds · Planning view
 // Draws the plan held by engine.js and turns clicks and drags into edits.
 // All layers are in-memory copies built from data.js. Nothing is written anywhere.
 // =====================================================================================
@@ -8,7 +8,7 @@
   const CUSTOMER_SCALE = 250000;         // B2B customers appear when zoomed in closer than this
   const { Plan, miles, range, TYPES, DEFAULTS } = window.BBEngine;
   const SVG = window.BB_SYMBOLS;
-  const SIZE = { D: [35, 30], S: [25, 25], H: [15, 15], T: [11, 11] };
+  const SIZE = { D: [33, 33], S: [25, 25], H: [15, 15], T: [11, 11] };
   const LINE = { DS: [186, 124, 232], DH: [56, 186, 118], DT: [84, 156, 240, 0.55], ST: [186, 124, 232, 0.6], HT: [56, 186, 118, 0.6] };
   const STATUS = { ok: "#d7dbdf", near: "#f89927", over: "#fe583e" };      // color only where a DC needs attention
   const $ = (id) => document.getElementById(id);
@@ -29,7 +29,7 @@
   const badge = (inner, kind) => `<span class="badge ${kind}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${COOKIE}"/></svg><b>${inner}</b></span>`;
 
   // ---- header ----
-  $("logo").innerHTML = SVG.D;
+  $("logo").innerHTML = window.BB_LOGO;
   document.querySelectorAll("#tools [data-type]").forEach((b) => { b.querySelector("i").innerHTML = SVG[b.dataset.type]; });
   const toggleTop = () => document.body.classList.toggle("top-hidden");
   if (["hide", "0", "off"].includes(q.get("header"))) toggleTop();
@@ -101,7 +101,7 @@
     storeLines: lineLayer(["T"], STORE_SCALE), hubLines: lineLayer(["S", "H"], 0),
     hintLines: new GraphicsLayer(), customerLines: new GraphicsLayer(),
     customers: new GroupLayer({ minScale: CUSTOMER_SCALE }), mine: new GraphicsLayer(), stores: pointLayer(["T"], STORE_SCALE), rings: new GraphicsLayer(),
-    sites: pointLayer(["H", "S"], 0), gauges: new GraphicsLayer(), dcs: pointLayer(["D"], 0), draw: new GraphicsLayer()
+    sites: pointLayer(["H", "S"], 0), gauges: new GraphicsLayer(), dcs: pointLayer(["D"], 0), overDCs: new GraphicsLayer(), draw: new GraphicsLayer()
   };
   const EDITABLE = [L.storeLines, L.hubLines, L.stores, L.sites, L.dcs];
   const oids = new Map(EDITABLE.map((l) => [l, new Map(l.source.toArray().map((g) => [g.attributes.ID, g.attributes.OBJECTID]))]));
@@ -258,16 +258,17 @@
   const waitingForDC = () => S.bulk && S.sel.size > 0 && S.mode === "select";   // a group is selected: the next click on a DC, super hub or hub reassigns it
   const single = () => S.sel.size === 1 ? plan.get([...S.sel][0]) : null;
 
-  // ---- DC gauges: a ring that fills as the DC does: orange from 90%, red when it is over ----
+  // ---- DC gauges: a ring that fills as the DC does: orange from 90%, red when it is over.
+  // Over capacity the ring and percentage lead: bolder ring, bigger number, and a 20% smaller all-red shed (DX),
+  // drawn as one picture above the other DCs so a neighbor never covers the number. ----
   function gauge(pct, status) {
-    const r = 23, c = 2 * Math.PI * r, f = Math.min(pct, 100) / 100;
-    const bad = status === "over", near = status === "near";
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="152" height="184" viewBox="0 0 76 92"><circle cx="38" cy="46" r="${r}" fill="#212121" fill-opacity=".8" stroke="#545454" stroke-width="5"/><circle cx="38" cy="46" r="${r}" fill="none" stroke="${STATUS[status]}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 38 46)"/><rect x="17" y="71" width="42" height="18" rx="9" fill="${bad ? "#fe583e" : near ? "#f89927" : "#2b2b2b"}"/><text x="38" y="84.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="12.5" font-weight="700" fill="${bad || near ? "#1d0f0a" : "#fff"}">${Math.round(pct)}%</text></svg>`;
+    const bad = status === "over", near = status === "near", r = bad ? 24 : 23, w = bad ? 9 : 5, c = 2 * Math.PI * r, f = Math.min(pct, 100) / 100;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="152" height="184" viewBox="0 0 76 92"><circle cx="38" cy="46" r="${r}" fill="#212121" fill-opacity="${bad ? 1 : .8}" stroke="#545454" stroke-width="${w}"/><circle cx="38" cy="46" r="${r}" fill="none" stroke="${STATUS[status]}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 38 46)"/>${bad ? SVG.DX.replace('width="128" height="128"', 'x="24.8" y="32" width="26.4" height="26.4"') : ""}<rect ${bad ? 'x="13" y="69" width="50" height="22" rx="11"' : 'x="17" y="71" width="42" height="18" rx="9"'} fill="${bad ? "#fe583e" : near ? "#f89927" : "#2b2b2b"}"/><text x="38" y="${bad ? 85.3 : 84.5}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${bad ? 15 : 12.5}" font-weight="700" fill="${bad || near ? "#1d0f0a" : "#fff"}">${Math.round(pct)}%</text></svg>`;
   }
   function drawGauges() {
-    L.gauges.removeAll();
-    for (const u of plan.load().values()) {
-      L.gauges.add(new Graphic({ geometry: pt(u.dc), symbol: { type: "picture-marker", url: uri(gauge(u.pct, u.status)), width: "76px", height: "92px" } }));
+    L.gauges.removeAll(); L.overDCs.removeAll();
+    for (const u of [...plan.load().values()].sort((a, b) => a.pct - b.pct)) {   // fullest on top
+      (u.status === "over" ? L.overDCs : L.gauges).add(new Graphic({ geometry: pt(u.dc), symbol: { type: "picture-marker", url: uri(gauge(u.pct, u.status)), width: "76px", height: "92px" } }));
     }
   }
 

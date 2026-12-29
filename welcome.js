@@ -1,5 +1,5 @@
 // =====================================================================================
-// Bob's Blinkers · the pop-up after someone signs in. window.BBWelcome(name, "dark" | "sand")
+// Ned's Sheds & Sleds · the pop-up after someone signs in. window.BBWelcome(name, "dark" | "sand")
 // Three small drivers walk up and wait at their cab doors. The button sends them in, they
 // drive off, and the pop-up closes. Kept simple on
 // purpose: blue trucks with grey and white, orange drivers in grey hard hats.
@@ -10,8 +10,8 @@
   const wheel = (x) => `<circle cx="${x}" cy="-9" r="9" fill="${GREY}"/><circle cx="${x}" cy="-9" r="3.5" fill="${LIGHT}"/>`;
   // Drawn with the road at y = 0 and the back of the trailer at x = 0
   const truck = `<rect x="6" y="-15" width="226" height="6" fill="${GREY}"/>
-    <rect width="164" height="46" y="-60" rx="4" fill="${BLUE}"/><rect y="-24" width="164" height="5" fill="${WHITE}"/>
-    <text x="82" y="-34" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="16" fill="${WHITE}">Bob's Blinkers</text>
+    <rect width="164" height="55" y="-69" rx="4" fill="${BLUE}"/><rect y="-24" width="164" height="5" fill="${WHITE}"/>
+    <g text-anchor="middle" style="font-family:var(--font)" font-weight="700" font-size="15.5" fill="${WHITE}"><text x="82" y="-49">Ned's Gnarly Sleds</text><text x="82" y="-31">&amp; Okay Sheds</text></g>
     <path d="M172-54a5 5 0 0 1 5-5h25a6 6 0 0 1 5.500 3.600L215-37l15 3.500a5 5 0 0 1 4 5V-13h-62z" fill="${BLUE}"/>
     <path d="M181-53h19.500a3 3 0 0 1 2.800 1.900L208.500-38H181z" fill="${WHITE}"/><rect x="228" y="-27" width="6" height="6" rx="1.500" fill="${WHITE}"/>
     ${[20, 42, 150, 188, 218].map(wheel).join("")}`;

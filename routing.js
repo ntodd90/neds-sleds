@@ -1,5 +1,5 @@
 // =====================================================================================
-// Bob's Blinkers · Routing view
+// Ned's Sheds & Sleds · Routing view
 // Draws one DC's week from routing-engine.js on its own map: moving trucks, a clock,
 // no-go areas and live re-routing with the ArcGIS Online routing service.
 // Loads the first time the Routing tab is opened. Refresh puts everything back.
@@ -173,7 +173,7 @@
 
   // ---- routes by DC, and Planning changes ----
   const HAVE = () => new Set(window.BB_ROUTE_DCS || [CONFIG.startDC]);
-  const first = async (id) => { if (!window.BB_ROUTES?.[id]) await loadScript(`routes/${id}.js`); return window.BB_ROUTES[id]; };   // the week as it was built
+  const first = async (id) => { if (!window.BB_ROUTES?.[id]) { await loadScript(`routes/${id}.js`); Link.brand(window.BB_ROUTES[id].routes); } return window.BB_ROUTES[id]; };   // the week as it was built
   const base = Link.spokes(new window.BBEngine.Plan(window.BB_ROWS, window.BB_INVENTORY).origin.values());
   let routes = { spokes: base, sig: "" }, pending = null, compare = null, checking = 0;                 // the plan the routes match, and the one waiting
   shots.set("", { spokes: base, data: new Map() });
@@ -286,7 +286,7 @@
     return markers.get(k);
   }
   const icons = {};
-  const icon = (t, px) => icons[t + px] || (icons[t + px] = { type: "picture-marker", url: uri(SVG[t]), width: px * (t === "D" ? 35 / 30 : 1) + "px", height: px + "px" });
+  const icon = (t, px) => icons[t + px] || (icons[t + px] = { type: "picture-marker", url: uri(SVG[t]), width: px + "px", height: px + "px" });
   let trucksDrawn = new Map();
   function redraw() {                                              // everything except the moving parts
     if (!W || !L) return;
@@ -313,7 +313,7 @@
     (sel ? sel.stops : rs.flatMap((r) => r.stops)).forEach((s) => addStop(s));
     W.held.filter((h) => h.from === S.day).forEach((h) => { const p = W.place(h.id); L.stops.add(new Graphic({ geometry: point(mx(p.lon), my(p.lat)), symbol: { type: "simple-marker", style: "x", size: "13px", color: "#c2351d", outline: { color: "#c2351d", width: 3.5 } } })); });
     if (sel) sel.stops.forEach((s, i) => L.stops.add(new Graphic({ geometry: point(mx(s.lon), my(s.lat)), symbol: { type: "text", text: String(i + 1), color: "#2a2620", haloColor: "#faf4e8", haloSize: 2, yoffset: 11, font: { size: 11, weight: "bold", family: "Arial" } } })));
-    L.dc.add(new Graphic({ geometry: point(mx(W.dc.lon), my(W.dc.lat)), symbol: icon("D", 34) }));
+    L.dc.add(new Graphic({ geometry: point(mx(W.dc.lon), my(W.dc.lat)), symbol: icon("D", 42) }));
     selDrawn = ""; drawSelected(true); moveTrucks();
   }
   const before = (r) => r.rerouted ? W.original.get(r.id) : window.BB_ROUTES[W.dc.id].routes.find((x) => x.id === r.id);
@@ -458,7 +458,7 @@
     if (r.cancelled) return `<div class="cardtop">${badge(ci("truck-travel-mode"), "")}<div><h2>${r.truck}</h2><p>${esc(r.driver)}</p></div><button class="x" data-act="clear" title="Close">×</button></div><p class="lines" style="margin-top:12px">No run on ${DAY_NAMES[r.day]}. Its stops were moved.</p>`;
     const tgt = (a.asleep ? null : a.here) || a.next, at = tgt && a.stops.find((s) => s.id === tgt.id);
     const dest = tgt ? `<div class="next">${SVG[TYPE[tgt.t]]}<div><span>${a.asleep ? "Next stop" : a.here ? "Unloading at" : "Heading to"}</span><b>${esc(nameOf(tgt.id))}</b><span>${esc(placeOf(tgt.id))}</span></div><time>${when(r, a.here && !a.asleep ? at.bed || at.dep : at.arr)}<small>${a.here && !a.asleep ? at.bed ? "then rests" : "leaves" : "arrives"}</small></time></div>`
-      : a.out ? `<div class="next">${SVG.D}<div><span>Heading back to</span><b>${esc(W.dc.name.replace(" Distribution Center", " DC"))}</b><span>All deliveries made</span></div><time>${when(r, a.end)}<small>arrives</small></time></div>` : "";
+      : a.out ? `<div class="next">${SVG.D}<div><span>Heading back to</span><b>${esc(dcName(W.dc.id))}</b><span>All deliveries made</span></div><time>${when(r, a.end)}<small>arrives</small></time></div>` : "";
     const canHand = a.phase === "before" && !r.overnight && !r.blocked && r.stops.length > 1;
     const picked = S.hand || [];
     let give = "";

@@ -1,5 +1,5 @@
 // =====================================================================================
-// Bob's Blinkers · Planning to Routing. No map code.
+// Ned's Sheds & Sleds · Planning to Routing. No map code.
 // Compares the committed plan with the plan the routes were built for, moves the stops
 // between DCs, fits them on trucks, and lists the routes that need new roads.
 // A location keeps its own delivery days and sizes when it changes DC.
@@ -104,7 +104,7 @@
       let next = Math.max(0, ...runs.filter((x) => x.r).map((x) => +x.r.id.split("-").pop()));
       for (const x of runs) {
         if (!x.stops.length) { if (x.r) dropped.push(x.r); continue; }
-        const r = x.r || { id: `${dc.id}-${day}-${String(++next).padStart(2, "0")}`, day, dc: dc.id, driver: null, driver2: null, truck: `BB-${dc.id.slice(3)}${200 + next}`, kind: x.big ? "53 ft trailer" : "26 ft box truck", cap: x.big ? TRAILER : BOX, start: x.big ? 285 : x.team ? 240 : 330, fresh: true };
+        const r = x.r || { id: `${dc.id}-${day}-${String(++next).padStart(2, "0")}`, day, dc: dc.id, driver: null, driver2: null, truck: `NS-${dc.id.slice(3)}${200 + next}`, kind: x.big ? "53 ft trailer" : "26 ft box truck", cap: x.big ? TRAILER : BOX, start: x.big ? 285 : x.team ? 240 : 330, fresh: true };
         const route = { ...r, stops: x.stops };
         const ids = (a) => a.map((s) => `${s.id}${s.lat}${s.lon}`).sort().join();
         if (!x.r || x.changed && ids(x.r.stops) !== ids(x.stops)) solve.push(route); else keep.push(x.stops.some((s, i) => s !== x.r.stops[i]) ? route : x.r);
@@ -175,11 +175,13 @@
   // ---- saved results (IndexedDB), so a rehearsed change can be shown with no connection ----
   const db = () => new Promise((ok, no) => { const q = indexedDB.open("bobs-blinkers", 1); q.onupgradeneeded = () => q.result.createObjectStore("weeks"); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   async function tx(mode, f) { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction("weeks", mode), r = f(t.objectStore("weeks")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } }
+  // Truck numbers in the route files (and in results saved before the rebrand) start with BB. The app shows NS.
+  const brand = (rs) => { for (const r of rs) if (typeof r === "object") r.truck = r.truck.replace(/^BB-/, "NS-"); return rs; };
   // Only routes that differ from the original file are stored
   const pack = (now, first) => { const o = new Map(first.routes.map((r) => [r.id, r])); return { mark: figures(first).miles.toFixed(0), routes: now.routes.map((r) => (o.get(r.id) === r ? r.id : r)) }; };
-  const unpack = (p, first) => { if (p.mark !== figures(first).miles.toFixed(0)) return null; const o = new Map(first.routes.map((r) => [r.id, r])); return { ...first, planned: p.routes.length, routes: p.routes.map((r) => (typeof r === "string" ? o.get(r) : r)) }; };
+  const unpack = (p, first) => { if (p.mark !== figures(first).miles.toFixed(0)) return null; brand(p.routes); const o = new Map(first.routes.map((r) => [r.id, r])); return { ...first, planned: p.routes.length, routes: p.routes.map((r) => (typeof r === "string" ? o.get(r) : r)) }; };
   const save = (sig, packed) => tx("readwrite", (s) => s.put(packed, sig));
   const saved = (sig) => tx("readonly", (s) => s.get(sig));
 
-  window.BBLink = { spokes, diff, signature, dcsIn, plan, run, figures, pack, unpack, save, saved };
+  window.BBLink = { spokes, diff, signature, dcsIn, plan, run, figures, pack, unpack, brand, save, saved };
 })();

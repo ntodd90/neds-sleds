@@ -1,5 +1,5 @@
 // =====================================================================================
-// Bob's Blinkers · moving between Planning and Routing.
+// Ned's Sheds & Sleds · moving between Planning and Routing.
 // Order: panel flips, tools and legend flip, clock drops in (or lifts out), map fades, header wipes.
 // A small pop-up plays over it. The whole thing stays under 5 seconds even if the map is slow.
 // =====================================================================================

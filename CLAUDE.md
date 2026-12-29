@@ -1,18 +1,20 @@
-# Bob's Blinkers · Distribution Planner
+# Ned's Sheds & Sleds · Distribution Planner
+
+Rebranded from Bob's Blinkers (Dec 29, 2026). Visual only: routes, assignments and capacities are unchanged. Internal names (`window.BB*`, `bb-*` events, the `bobs-blinkers` browser store) kept on purpose. The route files still say `BB-` truck numbers; `Link.brand()` shows them as `NS-`. This local folder is dev, GitHub is prod: never edit GitHub.
 
 Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Data is bundled. Sign-in (OAuth, esri-cgs, shared client ID) is needed only to re-route live in the Routing view.
 
 | File | What it does |
 |---|---|
 | `index.html`, `styles.css` | Page and look |
-| `data.js` | 5,359 locations from the geodatabase, DC capacities, and the four BB symbols. Built by `source/app_data.py` |
+| `data.js` | 5,359 locations from the geodatabase, DC capacities, the four map symbols (`BB_SYMBOLS`) and the header logo (`BB_LOGO`). Built by `source/app_data.py` |
 | `customers/` | 314,034 B2B customers in 68 map tiles plus `index.js`, loaded by script tag as you zoom in. Built by `source/app_customers.py` |
 | `fonts/` | Google Sans Flex (SIL Open Font License, `OFL.txt`), bundled so it works offline |
 | `engine.js` | All planning rules, no map code. `window.BBEngine` |
 | `routing-engine.js` | Routing rules, no map code. `window.BBRouting` |
 | `routing.js`, `routing.css` | Routing view and its light sand palette. `window.BB_R` for debugging |
 | `routes/` | One file per DC, made by `build_routes.py` in Pro. `index.js` lists the DCs that have routes |
-| `welcome.js` | Pop-up after sign-in, by first name from the portal: three orange drivers walk up to three staggered blue semis and wait at the doors; the button sends them in, they drive off, and it closes. Two colors plus grey and white, kept simple on purpose. Clicking the name in the header replays it |
+| `welcome.js` | Pop-up after sign-in, by first name from the portal: three orange drivers walk up to three staggered blue semis reading "Ned's Gnarly Sleds & Okay Sheds" and wait at the doors; the button sends them in, they drive off, and it closes. Two colors plus grey and white, kept simple on purpose. Clicking the name in the header replays it |
 | `app.js` | Planning view: map layers, tools, panel. `window.BB` exposes the plan and view for debugging |
 
 ## Rules (agreed with Nathan, Dec 2026)
@@ -23,7 +25,8 @@ Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Da
 - Suggestions never move anything by themselves.
 - Manual reassignments are locked until their parent closes or the user unlocks them.
 - A new or moved hub takes on about 8 stores (5 to 10), a super hub about 15 (10 to 20): nearest first, DC-direct stores before hub-served ones, sized by the stores' product volume. Automatic changes don't push a hub past the top of its range. Manual assignment has no limit.
-- Four DCs start over capacity: Atlanta (112%), Dallas-Fort Worth (107%), St. Louis (106%), Baltimore-Washington (103%). Seven start near it (90 to 100%): Phoenix, Seattle, Denver, Minneapolis-St. Paul, Miami, New York-Newark, Los Angeles. `add_dc_capacity.py` holds the same numbers for Pro.
+- Four DCs start over capacity: Atlanta (112%), Dallas-Fort Worth (107%), St. Louis (106%), Baltimore (103%; shown as "Baltimore DC", the geodatabase and `routes/DC-01.js` still say Baltimore-Washington). Seven start near it (90 to 100%): Phoenix, Seattle, Denver, Minneapolis-St. Paul, Miami, New York-Newark, Los Angeles. `add_dc_capacity.py` holds the same numbers for Pro.
+- On the Planning map, a DC over capacity swaps to the red `DX` symbol, 20% smaller, inside a bolder ring with a bigger percentage; it goes back to green when the DC is within capacity.
 - DCs that start over are marked with the turning star in the DC list, not an alert (Nathan asked). An alert appears only when an edit pushes a DC over.
 - Suggested moves prefer DCs that stay under 90% full.
 - B2B customers appear below 1:250,000 (`CUSTOMER_SCALE` in `app.js`). They are read-only and stay with their store. Selecting a super hub, hub or store shows its own customers at any zoom and hides the rest.
