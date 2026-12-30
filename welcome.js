@@ -31,7 +31,7 @@
     if (!d) { d = document.createElement("dialog"); d.id = "welcome"; d.setAttribute("aria-labelledby", "wTitle"); document.body.append(d); }
     if (d.open) return;
     d.className = theme || "dark";
-    d.innerHTML = `<div class="scene">${SCENE}</div><h2 id="wTitle">${esc(name)}, plan carefully, our lives are in your hands</h2><p>What's fiction to you, is real to us.</p><button class="btn main" autofocus>I'll plan carefully</button>`;
+    d.innerHTML = `<div class="scene">${SCENE}</div><h2 id="wTitle">${esc(name)}, plan carefully</h2><p>What's fiction to you is real to us.</p><button class="btn main" autofocus>I'll plan carefully</button>`;
     const b = d.querySelector("button"), anims = (q) => Promise.all([...d.querySelectorAll(q)].flatMap((g) => g.getAnimations()).map((a) => a.finished.catch(() => {})));
     b.onclick = async () => {
       b.disabled = true;
