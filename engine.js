@@ -7,9 +7,10 @@
 //     a typical workload: about 8 stores for a hub (5 to 10), about 15 for a super hub (10 to 20).
 //     Stores fed straight from a DC come first. Hub-served stores are used only to reach the low end.
 //     These are not limits: people can assign any number by hand.
+//   • A new or moved DC takes the locations it is the closest DC to, nearest first, and stops under 90% full.
 //   • Manual choices are locked: automatic changes skip them unless their parent closes.
 //   • DC capacity counts what the DC delivers to directly: stores, hubs and super hubs.
-//     Going over is allowed. It is reported, never blocked.
+//     Going over by hand, or when a DC closes, is allowed. It is reported, never blocked.
 //   • commit() makes the current plan the new starting point for this session.
 //   • Everything lives in memory. Nothing is saved, so a refresh starts over.
 // =====================================================================================
@@ -23,6 +24,7 @@
   };
   const COST_SHARE = 0.48;               // cost of goods as a share of sales, as in the base data
   const STORE_VALUE = 88000;             // average store's monthly product at cost, used to size a typical workload
+  const FILL = 0.9;                      // a DC near this full counts as near capacity, so a new or moved DC stops short of it
   const RAD = Math.PI / 180;
   // Typical number of stores around a target: 8 gives 5 to 10, 15 gives 10 to 20
   const range = (serves) => ({ low: Math.round(serves * 0.65), high: Math.max(1, Math.round(serves * 1.3)) });
@@ -159,18 +161,21 @@
       }
       return best;
     }
-    // Locations that are now closer to this facility than to their current parent.
-    // On a move, only locations the facility got closer to are considered.
+    // A new or moved DC takes only locations that it is the closest DC to, nearest first, and stops while it is
+    // still under 90% full, so it never fills itself past its capacity. The rest stay where they are.
+    // On a move, only locations the DC got closer to are considered. Hub-served stores follow their hub.
     pickUp(fac, from) {
       if (fac.type !== "D") return this.pickUpStores(fac, from);
+      let room = Math.ceil(fac.capacity * FILL) - 1 - this.children(fac.id).length;
+      const others = this.ofType("D").filter((c) => c.id !== fac.id), near = [];
       for (const l of this.all()) {
         if (l.locked || l.parent === fac.id || !this.canServe(fac, l)) continue;
-        const parent = this.map.get(l.parent);
-        if (fac.type === "D" && parent && parent.type !== "D") continue;   // hub-served stores follow their hub
-        const d = miles(l, fac);
-        if (from && d >= miles(l, from)) continue;
-        if (!parent || d < miles(l, parent)) this.setParent(l, fac.id);
+        const parent = this.map.get(l.parent), d = miles(l, fac);
+        if ((parent && parent.type !== "D") || (from && d >= miles(l, from)) || others.some((c) => miles(l, c) <= d)) continue;
+        near.push({ l, d });
       }
+      near.sort((a, b) => a.d - b.d);
+      for (const { l } of near) { if (room-- <= 0) break; this.setParent(l, fac.id); }
     }
 
     // A hub or super hub takes on a typical workload, nearest stores first.

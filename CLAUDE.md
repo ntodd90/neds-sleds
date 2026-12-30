@@ -22,6 +22,7 @@ Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Da
 - An edit reassigns only the locations it affects, by straight-line distance.
 - Only DCs have capacity: count of stores, hubs and super hubs delivered to directly. Hub-served stores use the hub's trucks.
 - Over capacity is allowed but must be obvious (steady red ring, alert, suggestions; no flashing, Nathan found it distracting). Red over 100%, amber from 90%.
+- A new or moved DC takes only locations it is the closest DC to, nearest first, and stops under 90% full (Nathan, Dec 29: a new DC must not fill itself past capacity, and must not take Las Vegas from Phoenix when Riverside is closer). By hand it can still go over.
 - Suggestions never move anything by themselves.
 - Manual reassignments are locked until their parent closes or the user unlocks them.
 - A new or moved hub takes on about 8 stores (5 to 10), a super hub about 15 (10 to 20): nearest first, DC-direct stores before hub-served ones, sized by the stores' product volume. Automatic changes don't push a hub past the top of its range. Manual assignment has no limit.

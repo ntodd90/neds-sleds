@@ -503,7 +503,7 @@
     const field = (k, label) => `<label for="f_${k}">${label}</label><input id="f_${k}" data-k="${k}" type="number" min="0" value="${d[k]}">`;
     c.innerHTML = `<div class="cardtop"><span class="ico">${SVG[t]}</span><div><h2>Add a ${TYPES[t] === "DC" ? "DC" : TYPES[t].toLowerCase()}</h2><p>Click the map to place it.</p></div><button class="x" data-act="cancel" title="Cancel">×</button></div>
       <div class="form"><input class="wide" id="f_name" data-k="name" placeholder="Name (optional)" aria-label="Name" value="${esc(d.name)}">
-      ${field("skus", "SKUs")}${t !== "D" ? field("sales", "Sales per year ($)") : ""}${t === "D" ? field("capacity", "Capacity (locations)") : ""}${t === "S" || t === "H" ? field("serves", "Stores to take on (about)") + field("reach", "From within (miles)") : ""}</div>${t === "S" || t === "H" ? `<p class="lines">Takes its nearest stores first, those served straight from a DC before those served by a hub.</p>` : ""}`;
+      ${field("skus", "SKUs")}${t !== "D" ? field("sales", "Sales per year ($)") : ""}${t === "D" ? field("capacity", "Capacity (locations)") : ""}${t === "S" || t === "H" ? field("serves", "Stores to take on (about)") + field("reach", "From within (miles)") : ""}</div>${t === "D" ? `<p class="lines">Takes the locations it is the closest DC to, nearest first, and stops just under 90% full.</p>` : ""}${t === "S" || t === "H" ? `<p class="lines">Takes its nearest stores first, those served straight from a DC before those served by a hub.</p>` : ""}`;
   }
   $("card").addEventListener("input", (e) => {
     const k = e.target.dataset.k;
