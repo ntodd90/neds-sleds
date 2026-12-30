@@ -82,12 +82,14 @@
 
   // ---- sign-in: only needed to re-route ----
   const canSignIn = location.protocol.startsWith("http");
+  const framed = window.self !== window.top;   // inside exb: ArcGIS refuses to show its sign-in page in a frame, so it opens in its own window
+  let signingIn = false;
   async function setupSignIn() {
     for (let i = 0; !window.$arcgis?.import && i < 300; i++) await new Promise((r) => setTimeout(r, 100));
     if (esriId) return;
     const [IM, OAuthInfo] = await $arcgis.import(["@arcgis/core/identity/IdentityManager.js", "@arcgis/core/identity/OAuthInfo.js"]);
     esriId = IM.default || IM;
-    esriId.registerOAuthInfos([new OAuthInfo({ appId: CONFIG.appId, portalUrl: CONFIG.portalUrl, popup: false })]);
+    esriId.registerOAuthInfos([new OAuthInfo({ appId: CONFIG.appId, portalUrl: CONFIG.portalUrl, popup: framed, popupCallbackUrl: "oauth-callback.html" })]);
     try { cred = await esriId.checkSignInStatus(CONFIG.portalUrl + "/sharing"); } catch { cred = null; }
     renderAccount(); render();
     let justNow = false; try { justNow = sessionStorage.getItem("bb-welcome") === "1"; sessionStorage.removeItem("bb-welcome"); } catch { /* fine */ }
@@ -104,11 +106,17 @@
   function renderAccount() {
     $("account").hidden = false;
     $("account").innerHTML = cred ? `${ci("user")}${esc(cred.userId)}` : `${ci("sign-in")}Sign in`;
-    $("account").title = cred ? "Signed in. Re-routing is ready. Click to see the welcome again." : canSignIn ? "Needed for live routing. The page reloads. Committed Planning changes are kept." : "Open the app through Live Server or its web address to sign in.";
+    $("account").title = cred ? "Signed in. Re-routing is ready. Click to see the welcome again." : canSignIn ? framed ? "Needed for live routing. Opens in its own window." : "Needed for live routing. The page reloads. Committed Planning changes are kept." : "Open the app through Live Server or its web address to sign in.";
   }
   async function signIn() {
     if (cred) return welcome();
     if (!canSignIn) return alertBox("Sign-in needs a web address", "Open the app with Live Server instead of double-clicking the file.", "info");
+    if (framed) {                                                    // no reload, so nothing has to be carried through
+      if (signingIn) return; signingIn = true;
+      try { if (!esriId) await setupSignIn(); if (!cred) cred = await esriId.getCredential(CONFIG.portalUrl + "/sharing", { oAuthPopupConfirmation: false }); renderAccount(); render(); welcome(); }
+      catch (e) { console.warn(e); const blocked = /popup-blocked/.test(e.name); alertBox("You're not signed in", blocked ? "The browser blocked the sign-in window. Allow pop-ups for this page, then try again." : "The sign-in window closed before it finished.", "bad"); }
+      signingIn = false; return;
+    }
     try { sessionStorage.setItem("bb-welcome", "1"); if (cur !== "planning") sessionStorage.setItem("bb-view", cur); const kept = window.BBService?.keep(); if (kept) sessionStorage.setItem("bb-service", kept); if (window.BBPlan?.commits.length) sessionStorage.setItem("bb-plan", JSON.stringify(window.BBPlan.pack())); } catch (e) { console.warn(e); }
     if (!esriId) await setupSignIn();
     try { cred = await esriId.getCredential(CONFIG.portalUrl + "/sharing"); renderAccount(); render(); sessionStorage.removeItem("bb-welcome"); welcome(); } catch (e) { try { sessionStorage.removeItem("bb-welcome"); sessionStorage.removeItem("bb-plan"); sessionStorage.removeItem("bb-service"); sessionStorage.removeItem("bb-view"); } catch { /* fine */ } alertBox("You're not signed in", e.message || "The sign-in was cancelled.", "bad"); }

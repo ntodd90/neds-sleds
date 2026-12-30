@@ -18,6 +18,7 @@ Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Da
 | `service-engine.js` | Service rules, no map code. `window.BBServiceRules` |
 | `service/areas.js` | Drive-time areas for the 59 depots. `est: 1` marks a rough stand-in; `build_service_areas.py` (Pro) replaces them |
 | `service/customers.js` | 4,001 SLA customers (1,501 in national accounts), parts on hand. Built by `source/service_data.py`, then `source/national_accounts.py` |
+| `oauth-callback.html` | Finishes the sign-in when the app is embedded. Esri's sample page |
 | `welcome.js` | Pop-up after sign-in, by first name from the portal: three orange drivers walk up to three staggered blue semis reading "Ned's Gnarly Sleds & Okay Sheds" and wait at the doors; the button sends them in, they drive off, and it closes. Two colors plus grey and white, kept simple on purpose. Clicking the name in the header replays it |
 | `app.js` | Planning view: map layers, tools, panel. `window.BB` exposes the plan and view for debugging |
 
@@ -88,6 +89,7 @@ Inventory value is synthetic (`BB_INVENTORY` in `data.js`): 7 to 10 weeks of eac
 - Agreed order: panel flips, tools and legend flip, the clock drops in with a small landing (lifts out on the way back), map fades, header wipes (left to right into Routing, right to left into Planning). Under 5 seconds, capped in code (`MOST`).
 - Pop-up text is Nathan's wording: "Time to put on our planning hat" (PLANNER trucker hat drops in) and "You're giving Routing, initiating routing agent" and "We'll service your sled in your shed" for Service.
 - Both maps keep the same center and scale. If Routing opens zoomed in where the current DC doesn't deliver, it switches to the DC that does.
+- Embedded in exb (or any frame), sign-in opens in its own window and returns through `oauth-callback.html`, with no reload. ArcGIS refuses to show its sign-in page in a frame. Opened directly, the app still signs in on the same page.
 - One header for both views; only its colors change. Colors come from the `dark` and `sand` classes on each part, not from the page.
 - Routing has its own Commit Changes: keeps no-go areas and hand-offs as the new starting point for the session, per DC. Undo with nothing left reopens it.
 - People who turn on reduced motion get a quick cut instead.
