@@ -1,12 +1,15 @@
 // =====================================================================================
-// Ned's Sheds & Sleds · moving between Planning and Routing.
+// Ned's Sheds & Sleds · moving between Planning, Routing and Service.
 // Order: panel flips, tools and legend flip, clock drops in (or lifts out), map fades, header wipes.
 // A small pop-up plays over it. The whole thing stays under 5 seconds even if the map is slow.
 // =====================================================================================
 (function () {
   const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const PARTS = { planning: { panel: "panel", tools: ["tools", "key"], map: ["map", "boot"], rest: ["panelToggle", "alerts", "guide"] }, routing: { panel: "rpanel", tools: ["rtools", "rkey"], map: ["rmap", "rboot"], rest: ["rpanelToggle", "ralerts", "rguide"], clock: "clock" } };
+  const PARTS = { planning: { panel: "panel", tools: ["tools", "key"], map: ["map", "boot"], rest: ["panelToggle", "alerts", "guide"] }, routing: { panel: "rpanel", tools: ["rtools", "rkey"], map: ["rmap", "rboot"], rest: ["rpanelToggle", "ralerts", "rguide"], clock: "clock" }, service: { panel: "spanel", tools: ["stools", "skey"], map: ["smap", "sboot"], rest: ["spanelToggle", "salerts", "sguide"] } };
+  const VIEWS = ["planning", "routing", "service"], THEME = { planning: "dark", routing: "sand", service: "snow" }, GLOW = { planning: "", routing: "lit", service: "frost" };
+  const dress = (name) => { for (const h of [$("top"), $("showTop")]) for (const v of VIEWS) h.classList.toggle(THEME[v], v === name); };
+  const glow = (name) => { for (const v of ["routing", "service"]) document.body.classList.toggle(GLOW[v], v === name); };
   const LATEST_FADE = 3250;                                        // the map fades by now, ready or not
 
   const MOST = 4750;                                               // everything is over by about now
@@ -35,10 +38,20 @@
     <g class="ho-drive" style="offset-path:path('${ROAD}');offset-rotate:0deg;transform-box:view-box;transform-origin:0 0"><g class="ho-truck"><g transform="translate(0 -13) scale(2.5)"><g fill="#1f5f8b"><rect x="-11" y="-7" width="13.5" height="11" rx="1.6"/><path d="M4-3.600h4.100l3.4 3.900V4H4z"/></g><g fill="#2a2620" stroke="#1f5f8b" stroke-width="1.4"><circle cx="-6" cy="5" r="2.6"/><circle cx="6.6" cy="5" r="2.6"/></g></g></g></g>
     ${[[40, 140, -26, -48, 0], [92, 140, 26, -50, .08], [60, 112, -8, -58, .14], [380, 50, 26, -30, 2.2], [352, 48, -26, -34, 2.28], [368, 34, 4, -28, 2.34]].map((a) => spark(...a, "#00838f")).join("")}</svg>`;
 
-  function popup(routing) {
+  // A stopwatch drops into a shed doorway and a wrench gives it a turn
+  const PROMISE = `<svg viewBox="0 0 430 206" aria-hidden="true">${beam(215, "#7fc49b")}
+    <ellipse cx="215" cy="182" rx="128" ry="13" fill="#b7c7cf"/><ellipse cx="215" cy="179" rx="108" ry="9" fill="#f1f6f8"/><ellipse class="ho-ring" cx="215" cy="180" rx="120" ry="12" fill="none" stroke="#2f8a5a" stroke-width="3"/>
+    <g class="ho-hat"><path d="M215 34 306 84l-8 15-12-6v84H144V93l-12 6-8-15z" fill="#2f8a5a"/><path d="M215 34 306 84l-8 15-83-45-83 45-8-15z" fill="#1d5c3d"/><path d="M160 102h110v75H160z" fill="#eaf5ee"/></g>
+    <g class="ho-watch"><rect x="209" y="84" width="12" height="11" rx="3" fill="#23679b"/><rect x="203" y="79" width="24" height="8" rx="4" fill="#23679b"/><circle cx="215" cy="131" r="37" fill="#23679b"/><circle cx="215" cy="131" r="29" fill="#fbfdfe"/>
+      ${[0, 90, 180, 270].map((a) => `<path d="M215 106v6" stroke="#23679b" stroke-width="3.500" stroke-linecap="round" transform="rotate(${a} 215 131)"/>`).join("").replace(/\.500/g, ".5")}<path class="ho-hand" d="M215 131V112" stroke="#c2351d" stroke-width="4.5" stroke-linecap="round"/><circle cx="215" cy="131" r="4" fill="#1c2730"/></g>
+    <g class="ho-wrench"><path d="M331 78a19 19 0 0 0-25 23l-37 37a9 9 0 0 0 13 13l37-37a19 19 0 0 0 23-25l-12 12-11-2-2-11z" fill="#5a6d7a"/></g>
+    ${[[110, 172, -46, -34, 0], [140, 178, -30, -62, .06], [300, 172, 46, -36, .03], [282, 178, 26, -66, .09], [96, 182, -62, -8, .1], [330, 182, 60, -10, .05]].map((a) => spark(...a, "#2f8a5a")).join("")}</svg>`;
+  const SAY = { planning: [HAT, "Time to put on our planning hat"], routing: [AGENT, "You're giving Routing, initiating routing agent"], service: [PROMISE, "We'll service your sled in your shed"] };
+
+  function popup(name) {
     $("handoff")?.remove();
-    const d = document.createElement("div"); d.id = "handoff"; d.className = routing ? "sand" : "dark"; d.setAttribute("role", "status");
-    d.innerHTML = `<div class="scene">${routing ? AGENT : HAT}</div><p>${routing ? "You're giving Routing, initiating routing agent" : "Time to put on our planning hat"}</p>`;
+    const d = document.createElement("div"); d.id = "handoff"; d.className = THEME[name]; d.setAttribute("role", "status");
+    d.innerHTML = `<div class="scene">${SAY[name][0]}</div><p>${SAY[name][1]}</p>`;
     document.body.append(d);
     const at = "translate(-50%,-50%)";
     d.animate([{ opacity: 0, transform: `${at} translateY(26px) scale(.9)` }, { opacity: 1, transform: at }], { duration: calm() ? 1 : 380, easing: "cubic-bezier(.34,1.45,.5,1)", fill: "both" });
@@ -46,27 +59,25 @@
   }
 
   // Puts everything in its final state with no motion
-  function settle(routing) {
-    $("planning").hidden = routing; $("routing").hidden = !routing;
-    for (const m of [$("planning"), $("routing")]) m.classList.remove("entering");
-    for (const h of [$("top"), $("showTop")]) { h.classList.toggle("sand", routing); h.classList.toggle("dark", !routing); }
-    document.body.classList.toggle("lit", routing);
+  function settle(name) {
+    for (const v of VIEWS) { $(v).hidden = v !== name; $(v).classList.remove("entering"); }
+    dress(name); glow(name);
     document.body.classList.remove("switching");
   }
 
   // ready: { panel, map } promises from the view that is opening. before(): changes the header's tabs.
-  async function run(routing, ready, before) {
+  async function run(was, name, ready, before) {
     const body = document.body, t0 = performance.now(), left = (ms) => Math.max(0, ms - (performance.now() - t0));
-    const from = PARTS[routing ? "planning" : "routing"], to = PARTS[routing ? "routing" : "planning"], into = $(routing ? "routing" : "planning"), out = $(routing ? "planning" : "routing");
+    const from = PARTS[was], to = PARTS[name], into = $(name), out = $(was), onward = VIEWS.indexOf(name) > VIEWS.indexOf(was);
     const made = [], go = (id, frames, o) => { const el = typeof id === "string" ? $(id) : id; if (!el) return Promise.resolve(); const a = el.animate(frames, { fill: "both", ...o }); made.push(a); return a.finished.catch(() => {}); };
     body.classList.add("switching");
     const old = $("top").cloneNode(true); old.id = "topOld"; old.classList.add("oldtop"); old.inert = true;
     // the copy keeps the old header on screen until its turn; styles are by id, so wrap it in one that matches
     const cover = document.createElement("div"); cover.id = "topOld"; old.id = "top"; cover.append(old); body.append(cover);
     before();
-    for (const h of [$("top"), $("showTop")]) { h.classList.toggle("sand", routing); h.classList.toggle("dark", !routing); }
+    dress(name);
     into.classList.add("entering"); into.hidden = false;
-    const close = popup(routing), quick = calm();
+    const close = popup(name), quick = calm();
     try {
       if (!quick) {
         // Every step is placed on one clock up front, so a busy computer drops frames instead of running long
@@ -87,23 +98,24 @@
           { opacity: 1, transform: "translateY(-13px) scale(.995,1.04)", offset: 0.8, easing: "ease-in" },
           { opacity: 1, transform: "translateY(2px) scale(1.006,.94)", offset: 0.92 },
           { opacity: 1, transform: "none", transformOrigin: "50% 100%" }], { duration: 800, delay: 1400 });
-        else await go(from.clock, [{ transform: "none", opacity: 1 }, { transform: "translateY(6px) scale(1.01,.86)", offset: 0.3, opacity: 1, easing: "cubic-bezier(.6,0,.9,.5)" }, { transform: `translateY(${far}px)`, opacity: 1 }], { duration: 520, delay: 1400 });
+        else if (from.clock) await go(from.clock, [{ transform: "none", opacity: 1 }, { transform: "translateY(6px) scale(1.01,.86)", offset: 0.3, opacity: 1, easing: "cubic-bezier(.6,0,.9,.5)" }, { transform: `translateY(${far}px)`, opacity: 1 }], { duration: 520, delay: 1400 });
+        else await wait(1500);
       }
       await Promise.race([ready.map, wait(left(quick ? 1500 : LATEST_FADE))]);
-      body.classList.toggle("lit", routing);
+      glow(name);
       // running late (a busy computer)? the last two steps shorten so the move still ends in time
       const fadeFor = Math.min(750, Math.max(150, left(MOST) - 850));
       const fade = Promise.all([...to.map, ...to.rest].map((id) => go(id, [{ opacity: 0 }, { opacity: 1 }], { duration: quick ? 200 : fadeFor, easing: "ease-in-out" })));
       void fade; await wait(quick ? 200 : fadeFor - 50);
-      // header: left to right into Routing, right to left into Planning
-      const side = routing ? "right" : "left", mask = `linear-gradient(to ${side},transparent 0 42%,#000 58%)`;
+      // header: wipes left to right going forward through the tabs, right to left going back
+      const side = onward ? "right" : "left", mask = `linear-gradient(to ${side},transparent 0 42%,#000 58%)`;
       Object.assign(cover.style, { webkitMaskImage: mask, maskImage: mask, webkitMaskSize: "300% 100%", maskSize: "300% 100%" });
-      const a = routing ? ["100% 0", "0% 0"] : ["0% 0", "100% 0"];
+      const a = onward ? ["100% 0", "0% 0"] : ["0% 0", "100% 0"];
       const wipeFor = Math.min(800, Math.max(150, left(MOST)));
       const wipe = go(cover, [{ maskPosition: a[0], webkitMaskPosition: a[0] }, { maskPosition: a[1], webkitMaskPosition: a[1] }], { duration: quick ? 1 : wipeFor, easing: "ease-in-out" });
       await Promise.all([wipe, wait(quick ? 900 : Math.max(0, wipeFor - 300)).then(close)]);
     } finally {
-      settle(routing); cover.remove(); $("handoff")?.remove(); made.forEach((x) => x.cancel());
+      settle(name); cover.remove(); $("handoff")?.remove(); made.forEach((x) => x.cancel());
     }
     window.BBSwitch.last = Math.round(performance.now() - t0);
   }

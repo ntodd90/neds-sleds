@@ -40,25 +40,33 @@
   let switching = false;
   const placeOfMap = (v) => v && v.ready ? { center: v.center.clone(), scale: v.scale, extent: v.extent.clone() } : null;
   const untilReady = async (v) => { for (let i = 0; i < 200 && (!v.ready || v.updating); i++) await new Promise((r) => setTimeout(r, 25)); };
-  function tabs(routing) {
-    for (const [id, on] of [["tabPlanning", !routing], ["tabRouting", routing]]) { $(id).classList.toggle("on", on); on ? $(id).setAttribute("aria-current", "page") : $(id).removeAttribute("aria-current"); }
+  const VIEWS = ["planning", "routing", "service"], TABS = { planning: "tabPlanning", routing: "tabRouting", service: "tabService" };
+  let cur = "planning";
+  function tabs(name) {
+    for (const v of VIEWS) { const on = v === name; $(TABS[v]).classList.toggle("on", on); on ? $(TABS[v]).setAttribute("aria-current", "page") : $(TABS[v]).removeAttribute("aria-current"); }
   }
-  async function show(routing, instant) {
-    if (S.on === routing || switching) return;
+  const viewOf = (name) => (name === "planning" ? window.BB?.view : name === "routing" ? view : window.BBService?.view);
+  async function show(name, instant) {
+    if (typeof name === "boolean") name = name ? "routing" : "planning";
+    if (cur === name || switching) return;
     switching = true;
-    const at = placeOfMap(routing ? window.BB?.view : view);
-    S.on = routing; body.classList.toggle("routing", routing);      // tells app.js which view has the keyboard
+    const from = cur, at = placeOfMap(viewOf(from));
+    cur = name; S.on = name === "routing";
+    for (const v of ["routing", "service"]) body.classList.toggle(v, v === name);      // tells app.js which view has the keyboard
     const failed = (e) => { console.error(e); if ($("rboot")) $("rbootMsg").textContent = "The Routing view couldn't start: " + e.message; };
     let ready;
-    if (routing) {
+    if (name === "routing") {
       const data = prepare().then(() => settleOn(at)).catch(failed);
       ready = { panel: data, map: data.then(() => (starting = starting || start(at))).then(async () => { if (at) await view.goTo({ center: at.center, scale: at.scale }, { animate: false }); redraw(); render(); await untilReady(view); }).catch(failed) };
       last = 0; requestAnimationFrame(frame);
+    } else if (name === "service") {
+      const data = window.BBService.prepare();
+      ready = { panel: data, map: data.then(() => window.BBService.open(at)).then(() => untilReady(window.BBService.view)).catch(console.error) };
     } else ready = { panel: Promise.resolve(), map: (async () => {
       for (let i = 0; i < 1200 && (!window.BB?.view || $("boot")); i++) await new Promise((r) => setTimeout(r, 50));   // Planning may still be loading
-      if (at && !S.on) { await window.BB.view.goTo({ center: at.center, scale: at.scale }, { animate: false }); await untilReady(window.BB.view); }
+      if (at && cur === "planning") { await window.BB.view.goTo({ center: at.center, scale: at.scale }, { animate: false }); await untilReady(window.BB.view); }
     })().catch(console.error) };
-    try { if (instant) { tabs(routing); window.BBSwitch.settle(routing); } else await window.BBSwitch.run(routing, ready, () => tabs(routing)); }
+    try { if (instant) { tabs(name); window.BBSwitch.settle(name); } else await window.BBSwitch.run(from, name, ready, () => tabs(name)); }
     finally { switching = false; }
   }
   // Zoomed in somewhere the current DC doesn't deliver? Open the DC that does.
@@ -70,8 +78,7 @@
     for (const l of routes.spokes.values()) { if (!HAVE().has(l.dc)) continue; const k = Math.hypot(mx(l.lon) - at.center.x, my(l.lat) - at.center.y); if (k < d) { d = k; best = l.dc; } }
     if (best && best !== W.dc.id) await openDC(best, true);
   }
-  $("tabPlanning").onclick = () => show(false);
-  $("tabRouting").onclick = () => show(true);
+  for (const v of VIEWS) $(TABS[v]).onclick = () => show(v);
 
   // ---- sign-in: only needed to re-route ----
   const canSignIn = location.protocol.startsWith("http");
@@ -91,8 +98,8 @@
     if (!cred) return;
     let name = cred.userId;
     try { const u = await post(CONFIG.portalUrl + "/sharing/rest/community/self", {}, 8000); name = u.firstName || (u.fullName || "").split(" ")[0] || name; } catch (e) { console.warn(e); }
-    for (let i = 0; i < 400 && (switching || $(S.on ? "rboot" : "boot")); i++) await new Promise((r) => setTimeout(r, 50));
-    window.BBWelcome(name, S.on ? "sand" : "dark");
+    for (let i = 0; i < 400 && (switching || $({ planning: "boot", routing: "rboot", service: "sboot" }[cur])); i++) await new Promise((r) => setTimeout(r, 50));
+    window.BBWelcome(name, { planning: "dark", routing: "sand", service: "snow" }[cur]);
   }
   function renderAccount() {
     $("account").hidden = false;
@@ -102,11 +109,13 @@
   async function signIn() {
     if (cred) return welcome();
     if (!canSignIn) return alertBox("Sign-in needs a web address", "Open the app with Live Server instead of double-clicking the file.", "info");
-    try { sessionStorage.setItem("bb-welcome", "1"); if (S.on) sessionStorage.setItem("bb-view", "routing"); if (window.BBPlan?.commits.length) sessionStorage.setItem("bb-plan", JSON.stringify(window.BBPlan.pack())); } catch (e) { console.warn(e); }
+    try { sessionStorage.setItem("bb-welcome", "1"); if (cur !== "planning") sessionStorage.setItem("bb-view", cur); const kept = window.BBService?.keep(); if (kept) sessionStorage.setItem("bb-service", kept); if (window.BBPlan?.commits.length) sessionStorage.setItem("bb-plan", JSON.stringify(window.BBPlan.pack())); } catch (e) { console.warn(e); }
     if (!esriId) await setupSignIn();
-    try { cred = await esriId.getCredential(CONFIG.portalUrl + "/sharing"); renderAccount(); render(); sessionStorage.removeItem("bb-welcome"); welcome(); } catch (e) { try { sessionStorage.removeItem("bb-welcome"); sessionStorage.removeItem("bb-plan"); sessionStorage.removeItem("bb-view"); } catch { /* fine */ } alertBox("You're not signed in", e.message || "The sign-in was cancelled.", "bad"); }
+    try { cred = await esriId.getCredential(CONFIG.portalUrl + "/sharing"); renderAccount(); render(); sessionStorage.removeItem("bb-welcome"); welcome(); } catch (e) { try { sessionStorage.removeItem("bb-welcome"); sessionStorage.removeItem("bb-plan"); sessionStorage.removeItem("bb-service"); sessionStorage.removeItem("bb-view"); } catch { /* fine */ } alertBox("You're not signed in", e.message || "The sign-in was cancelled.", "bad"); }
   }
   $("account").onclick = signIn;
+  // Service uses the same sign-in for live drive-time areas
+  window.BBAuth = { portalUrl: CONFIG.portalUrl, get ok() { return !!cred; }, signIn, post: (...a) => post(...a) };
 
   // ---- the routing service ----
   const stopError = (m) => Object.assign(new Error(m), { stop: true });
@@ -595,7 +604,7 @@
     d.innerHTML = `${badge(ci(kind === "good" ? "check" : kind === "info" ? "information" : "exclamation-mark-triangle"), kind)}<div><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
     if (action) { const b = document.createElement("button"); b.className = "btn main"; b.textContent = action.label; b.onclick = () => { d.remove(); action.run(); }; d.append(b); }
     const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "Dismiss"; x.onclick = () => d.remove(); d.append(x);
-    const box = $(S.on ? "ralerts" : "alerts");
+    const box = $({ planning: "alerts", routing: "ralerts", service: "salerts" }[cur]);
     box.append(d); while (box.children.length > 3) box.firstChild.remove();
     if (kind !== "bad") setTimeout(() => d.remove(), 8000);
   }
@@ -668,8 +677,9 @@
   }
 
   // Coming back from the ArcGIS sign-in page: go straight to Routing
-  let back = false; try { back = sessionStorage.getItem("bb-view") === "routing"; sessionStorage.removeItem("bb-view"); } catch { /* fine */ }
+  let back = null; try { back = sessionStorage.getItem("bb-view"); sessionStorage.removeItem("bb-view"); } catch { /* fine */ }
+  back = back || new URLSearchParams(location.search).get("view");
   renderAccount(); setupSignIn().catch(console.error);
-  if (back || new URLSearchParams(location.search).get("view") === "routing") show(true, true);
-  else (async () => { while (!window.BB?.view || $("boot")) await new Promise((r) => setTimeout(r, 300)); prepare().catch(console.error); })();
+  if (back === "routing" || back === "service") show(back, true);
+  else (async () => { while (!window.BB?.view || $("boot")) await new Promise((r) => setTimeout(r, 300)); prepare().catch(console.error); window.BBService.prepare().catch(console.error); })();
 })();

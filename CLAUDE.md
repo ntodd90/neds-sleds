@@ -1,6 +1,6 @@
 # Ned's Sheds & Sleds · Distribution Planner
 
-Rebranded from Bob's Blinkers (Dec 29, 2026). Visual only: routes, assignments and capacities are unchanged. Internal names (`window.BB*`, `bb-*` events, the `bobs-blinkers` browser store) kept on purpose. The route files still say `BB-` truck numbers; `Link.brand()` shows them as `NS-`. This local folder is dev, GitHub is prod: never edit GitHub.
+Rebranded from Bob's Blinkers (Dec 29, 2026). Visual only: routes, assignments and capacities are unchanged. Internal names (`window.BB*`, `bb-*` events, the `bobs-blinkers` browser store) kept on purpose. The route files still say `BB-` truck numbers; `Link.brand()` shows them as `NS-`. This local folder is dev, GitHub (`neds-sleds`) is prod: change dev first, push only when Nathan says so.
 
 Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Data is bundled. Sign-in (OAuth, esri-cgs, shared client ID) is needed only to re-route live in the Routing view.
 
@@ -14,6 +14,10 @@ Static files, no build step. ArcGIS Maps SDK for JavaScript 5.1 from the CDN. Da
 | `routing-engine.js` | Routing rules, no map code. `window.BBRouting` |
 | `routing.js`, `routing.css` | Routing view and its light sand palette. `window.BB_R` for debugging |
 | `routes/` | One file per DC, made by `build_routes.py` in Pro. `index.js` lists the DCs that have routes |
+| `service.js`, `service.css` | Service view and its snow palette. `window.BBService` |
+| `service-engine.js` | Service rules, no map code. `window.BBServiceRules` |
+| `service/areas.js` | Drive-time areas for the 59 depots. `est: 1` marks a rough stand-in; `build_service_areas.py` (Pro) replaces them |
+| `service/customers.js` | 4,001 SLA customers (1,501 in national accounts), parts on hand. Built by `source/service_data.py`, then `source/national_accounts.py` |
 | `welcome.js` | Pop-up after sign-in, by first name from the portal: three orange drivers walk up to three staggered blue semis reading "Ned's Gnarly Sleds & Okay Sheds" and wait at the doors; the button sends them in, they drive off, and it closes. Two colors plus grey and white, kept simple on purpose. Clicking the name in the header replays it |
 | `app.js` | Planning view: map layers, tools, panel. `window.BB` exposes the plan and view for debugging |
 
@@ -58,6 +62,22 @@ Routing keys: V select · N no-go area · Space play or pause · Ctrl+Z undo · 
 
 Keys: V select · L lasso · M move · Shift+click or Shift+lasso adds to the selection · Ctrl+Z undo · Esc cancel · H header · P side panel. `?header=hide` starts with the header hidden.
 
+## Service view (Dec 30, 2026)
+- Question it answers: did we promise something we can't deliver? Red is oversold, blue undersold, grey right-sized. Kept uncluttered on purpose: no stores, hubs or network lines.
+- Depots are the DCs and super hubs. Removing one takes the crew away; the DC stays open. A DC or super hub closed or moved in Planning loses its crew once that plan is committed.
+- 30 minutes to get a technician out the door: a 2-hour SLA is a 90-minute drive, 4-hour is 210. Everywhere else is 24-hour only.
+- A customer is judged by the fastest open depot that has the part they need, and counts once. New depots open fully stocked.
+- National accounts (Dec 30): five fictional parent companies, 1,501 locations picked from the existing B2B customers by `source/national_accounts.py`, added to the 2,500 independent SLA customers. One SLA per account: Powder Hound Rentals and Summit & Pine Resorts 2-hour; Rusty Hinge Hardware, Big Acre Garden Centers and Happy Stake Campgrounds 4-hour. Locations are only within or outside the SLA, never undersold. A missing part counts as outside, listed separately from distance.
+- Tabs are Depots (opens first), Accounts, Changes. Picking an account filters the map to its locations and to the area that keeps its promise. It stays on while depots change.
+- Demo story: Powder Hound has 41 locations around Little Rock that Memphis can't reach in 2 hours. Remove Memphis, add Little Rock. Memphis customers do lose coverage; that tradeoff is shown on purpose.
+- All dollars are invented and sit at the top of `service-engine.js` (`TIERS`, `MONEY`).
+- Drive-time areas use the **Generalized** detail level (Nathan, Dec 30), in both `build_service_areas.py` and `service.js`: `useHierarchy: true` inside the travel mode.
+- New depot: two live drive-time areas, about 1 credit, kept in the browser by spot so the same place is never paid for twice. Signed out, a rough circle can be used and is labeled an estimate.
+- Edits are session only, with Undo, Reset and Commit like the other views.
+- Never name the real company this use case came from.
+- B2B customers were renamed from auto shops by `source/rename_customers.py` (names, types and contact titles only). The geodatabase still has the old names.
+Service keys: V select · Q check a quote · A add a depot · Ctrl+Z undo · Esc close.
+
 ## Look
 Calcite dark surfaces and status colors with Pixel-style shapes, type and motion. Tokens are at the top of `styles.css`. Color is reserved for actions (blue) and DCs that need attention (orange from 90%, red over 100%); healthy DCs stay neutral.
 
@@ -66,7 +86,7 @@ Inventory value is synthetic (`BB_INVENTORY` in `data.js`): 7 to 10 weeks of eac
 
 ## Moving between Planning and Routing (`switch.js`)
 - Agreed order: panel flips, tools and legend flip, the clock drops in with a small landing (lifts out on the way back), map fades, header wipes (left to right into Routing, right to left into Planning). Under 5 seconds, capped in code (`MOST`).
-- Pop-up text is Nathan's wording: "Time to put on our planning hat" (PLANNER trucker hat drops in) and "You're giving Routing, initiating routing agent".
+- Pop-up text is Nathan's wording: "Time to put on our planning hat" (PLANNER trucker hat drops in) and "You're giving Routing, initiating routing agent" and "We'll service your sled in your shed" for Service.
 - Both maps keep the same center and scale. If Routing opens zoomed in where the current DC doesn't deliver, it switches to the DC that does.
 - One header for both views; only its colors change. Colors come from the `dark` and `sand` classes on each part, not from the page.
 - Routing has its own Commit Changes: keeps no-go areas and hand-offs as the new starting point for the session, per DC. Undo with nothing left reopens it.

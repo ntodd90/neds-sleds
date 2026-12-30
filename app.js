@@ -35,12 +35,12 @@
   if (["hide", "0", "off"].includes(q.get("header"))) toggleTop();
   const togglePanel = () => {
     const off = document.body.classList.toggle("panel-hidden"), t = off ? "Show panel" : "Hide panel";
-    for (const b of [$("panelToggle"), $("rpanelToggle")]) {
+    for (const b of [$("panelToggle"), $("rpanelToggle"), $("spanelToggle")]) {
       b.title = `${t} (P)`; b.setAttribute("aria-label", t); b.setAttribute("aria-expanded", String(!off));
       b.firstElementChild.setAttribute("icon", off ? "chevrons-left" : "chevrons-right");
     }
   };
-  $("panelToggle").onclick = $("rpanelToggle").onclick = togglePanel;
+  $("panelToggle").onclick = $("rpanelToggle").onclick = $("spanelToggle").onclick = togglePanel;
   $("hideTop").onclick = $("showTop").onclick = toggleTop;
 
   // ---- SDK ----
@@ -677,7 +677,7 @@
   }
   window.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
-    if (document.body.classList.contains("routing")) { if (!e.ctrlKey && !e.metaKey && !e.target.closest("input, select") && "hp".includes(e.key.toLowerCase())) (e.key.toLowerCase() === "h" ? toggleTop : togglePanel)(); return; }   // routing.js has its own keys
+    if (document.body.classList.contains("routing") || document.body.classList.contains("service")) { if (!e.ctrlKey && !e.metaKey && !e.target.closest("input, select") && "hp".includes(e.key.toLowerCase())) (e.key.toLowerCase() === "h" ? toggleTop : togglePanel)(); return; }   // routing.js and service.js have their own keys
     if (e.target.closest("input, select")) { if (e.key === "Escape") { S.renaming = null; setMode("select"); } return; }
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); return undo(); }
